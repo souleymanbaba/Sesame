@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sésame ouvre-toi ! 🗝️</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Page d'inscription -->
+        <div id="signup-page" class="page active">
+            <div class="door-frame">
+                <div class="door left-door"></div>
+                <div class="door right-door"></div>
+            </div>
+            <div class="content">
+                <h1>🗝️ Sésame ouvre-toi !</h1>
+                <h2>Créez votre mot de passe secret</h2>
+                <p class="subtitle">Dessinez un motif unique sur l'écran. Ce sera votre clé magique !</p>
+                
+                <div class="canvas-container">
+                    <canvas id="signup-canvas" width="400" height="400"></canvas>
+                    <div class="canvas-overlay">
+                        <p>Dessinez votre motif ici</p>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <input type="text" id="username" placeholder="Votre nom d'utilisateur" required>
+                </div>
+                
+                <div class="button-group">
+                    <button id="clear-signup" class="btn btn-secondary">Effacer</button>
+                    <button id="register-btn" class="btn btn-primary" disabled>S'inscrire</button>
+                </div>
+                
+                <p class="switch-link">
+                    Déjà inscrit ? <a href="#" id="switch-to-login">Se connecter</a>
+                </p>
+            </div>
+        </div>
+
+        <!-- Page de connexion -->
+        <div id="login-page" class="page">
+            <div class="door-frame">
+                <div class="door left-door"></div>
+                <div class="door right-door"></div>
+            </div>
+            <div class="content">
+                <h1>🗝️ Sésame ouvre-toi !</h1>
+                <h2>Redessinez votre motif secret</h2>
+                <p class="subtitle">Reproduisez exactement le motif que vous avez créé</p>
+                
+                <div class="canvas-container">
+                    <canvas id="login-canvas" width="400" height="400"></canvas>
+                    <div class="canvas-overlay">
+                        <p>Redessinez votre motif</p>
+                    </div>
+                </div>
+                
+                <div class="form-group">
+                    <input type="text" id="login-username" placeholder="Votre nom d'utilisateur" required>
+                </div>
+                
+                <div class="button-group">
+                    <button id="clear-login" class="btn btn-secondary">Effacer</button>
+                    <button id="login-btn" class="btn btn-primary" disabled>Ouvrir la porte</button>
+                </div>
+                
+                <div id="message" class="message"></div>
+                
+                <p class="switch-link">
+                    Pas encore inscrit ? <a href="#" id="switch-to-signup">S'inscrire</a>
+                </p>
+            </div>
+        </div>
+
+        <!-- Page de succès -->
+        <div id="success-page" class="page">
+            <div class="success-content">
+                <div class="door-open-animation">
+                    <div class="door left-door open"></div>
+                    <div class="door right-door open"></div>
+                    <div class="treasure">
+                        <div class="sparkle">✨</div>
+                        <div class="sparkle">💎</div>
+                        <div class="sparkle">🌟</div>
+                    </div>
+                </div>
+                <h1>🎉 Bienvenue !</h1>
+                <p>La porte s'est ouverte ! Vous êtes connecté.</p>
+                <button id="logout-btn" class="btn btn-primary">Se déconnecter</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
+

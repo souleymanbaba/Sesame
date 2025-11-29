@@ -1,0 +1,18 @@
+{
+  "name": "sesame-ouvre-toi",
+  "version": "1.0.0",
+  "description": "Interface d'authentification innovante basée sur le dessin de motifs",
+  "scripts": {
+    "dev": "python3 -m http.server 8000",
+    "start": "python3 -m http.server 8000"
+  },
+  "keywords": [
+    "authentication",
+    "pattern",
+    "drawing",
+    "sesame"
+  ],
+  "author": "",
+  "license": "MIT"
+}
+
