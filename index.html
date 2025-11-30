@@ -17,13 +17,16 @@
             <div class="content">
                 <h1>🗝️ Sésame ouvre-toi !</h1>
                 <h2>Créez votre mot de passe secret</h2>
-                <p class="subtitle">Dessinez un motif unique sur l'écran. Ce sera votre clé magique !</p>
+                <p class="subtitle">Glissez votre doigt ou la souris pour connecter les points et créer votre motif unique !</p>
                 
-                <div class="canvas-container">
-                    <canvas id="signup-canvas" width="400" height="400"></canvas>
-                    <div class="canvas-overlay">
-                        <p>Dessinez votre motif ici</p>
+                <div class="pattern-container">
+                    <div id="signup-pattern" class="pattern-lock">
+                        <div class="pattern-grid">
+                            <!-- Les 9 points seront générés par JavaScript -->
+                        </div>
+                        <canvas id="signup-canvas" class="pattern-canvas"></canvas>
                     </div>
+                    <p class="pattern-hint">Cliquez sur un point puis glissez vers d'autres points (2 à 9 points). Vous pouvez sauter des points pour créer n'importe quel motif !</p>
                 </div>
                 
                 <div class="form-group">
@@ -50,13 +53,16 @@
             <div class="content">
                 <h1>🗝️ Sésame ouvre-toi !</h1>
                 <h2>Redessinez votre motif secret</h2>
-                <p class="subtitle">Reproduisez exactement le motif que vous avez créé</p>
+                <p class="subtitle">Reproduisez exactement le même motif en connectant les points dans le même ordre</p>
                 
-                <div class="canvas-container">
-                    <canvas id="login-canvas" width="400" height="400"></canvas>
-                    <div class="canvas-overlay">
-                        <p>Redessinez votre motif</p>
+                <div class="pattern-container">
+                    <div id="login-pattern" class="pattern-lock">
+                        <div class="pattern-grid">
+                            <!-- Les 9 points seront générés par JavaScript -->
+                        </div>
+                        <canvas id="login-canvas" class="pattern-canvas"></canvas>
                     </div>
+                    <p class="pattern-hint">Redessinez votre motif secret en connectant les points dans le même ordre</p>
                 </div>
                 
                 <div class="form-group">
@@ -98,4 +104,5 @@
     <script src="script.js"></script>
 </body>
 </html>
+
 
