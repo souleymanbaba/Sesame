@@ -1,4 +1,4 @@
-// Gestion du stockage local
+// Gestion du stockage local (simulation d'une base de données)
 const storage = {
     users: JSON.parse(localStorage.getItem('sesame_users') || '{}'),
     
@@ -12,601 +12,247 @@ const storage = {
     }
 };
 
-// Classe pour gérer le pattern lock (grille de points)
-class PatternLock {
-    constructor(containerId, canvasId) {
-        this.container = document.getElementById(containerId);
+// Classe pour gérer le dessin sur canvas
+class PatternDrawer {
+    constructor(canvasId) {
         this.canvas = document.getElementById(canvasId);
         this.ctx = this.canvas.getContext('2d');
-        this.gridSize = 3; // Grille 3x3
-        this.points = [];
-        this.selectedPoints = [];
         this.isDrawing = false;
-        this.radius = 30;
-        this.pointRadius = 25;
-        
-        this.init();
-    }
-    
-    init() {
-        // S'assurer que le container existe
-        if (!this.container) {
-            console.error('Container not found:', this.container);
-            return;
-        }
+        this.points = [];
+        this.path = [];
         
         this.setupCanvas();
-        this.createGrid();
-        // Attendre un peu pour que les points soient dans le DOM
-        setTimeout(() => {
-            this.setupEventListeners();
-            console.log('PatternLock initialized for', this.container.id);
-        }, 50);
+        this.setupEventListeners();
     }
     
     setupCanvas() {
-        const container = this.container;
-        // Utiliser getBoundingClientRect pour obtenir la taille réelle
-        const rect = container.getBoundingClientRect();
-        const size = rect.width || 400;
+        // Configuration initiale du style de dessin
+        this.ctx.strokeStyle = '#667eea';
+        this.ctx.lineWidth = 4;
+        this.ctx.lineCap = 'round';
+        this.ctx.lineJoin = 'round';
         
-        this.canvasSize = size;
-        this.padding = 50;
-        this.gridSizePx = size - (this.padding * 2);
-        this.cellSize = this.gridSizePx / (this.gridSize - 1);
-        
-        // Pour les écrans haute résolution
-        const dpr = window.devicePixelRatio || 1;
-        this.canvas.width = size * dpr;
-        this.canvas.height = size * dpr;
-        this.ctx.scale(dpr, dpr);
-        
-        this.canvas.style.width = size + 'px';
-        this.canvas.style.height = size + 'px';
-        
-        // Augmenter le rayon de détection pour faciliter la sélection de n'importe quel point
-        this.radius = 50;
-    }
-    
-    createGrid() {
-        const grid = this.container.querySelector('.pattern-grid');
-        if (!grid) {
-            console.error('Grid element not found');
-            return;
-        }
-        
-        grid.innerHTML = '';
-        this.points = [];
-        
-        for (let row = 0; row < this.gridSize; row++) {
-            for (let col = 0; col < this.gridSize; col++) {
-                const point = document.createElement('div');
-                point.className = 'pattern-point';
-                point.dataset.index = row * this.gridSize + col;
-                
-                const x = this.padding + col * this.cellSize;
-                const y = this.padding + row * this.cellSize;
-                
-                point.style.left = x + 'px';
-                point.style.top = y + 'px';
-                
-                const pointData = {
-                    element: point,
-                    x: x,
-                    y: y,
-                    row: row,
-                    col: col,
-                    index: row * this.gridSize + col
-                };
-                
-                this.points.push(pointData);
-                grid.appendChild(point);
+        // Fonction pour initialiser la taille du canvas
+        const initCanvasSize = () => {
+            const rect = this.canvas.getBoundingClientRect();
+            if (rect.width === 0 || rect.height === 0) {
+                // Si le canvas n'est pas encore rendu, réessayer plus tard
+                setTimeout(initCanvasSize, 50);
+                return;
             }
+            
+            const dpr = window.devicePixelRatio || 1;
+            const displayWidth = rect.width;
+            const displayHeight = rect.height;
+            
+            // Définir la taille interne du canvas
+            this.canvas.width = displayWidth * dpr;
+            this.canvas.height = displayHeight * dpr;
+            
+            // Définir la taille d'affichage
+            this.canvas.style.width = displayWidth + 'px';
+            this.canvas.style.height = displayHeight + 'px';
+            
+            // Mettre à l'échelle le contexte pour correspondre à la résolution
+            this.ctx.scale(dpr, dpr);
+            
+            // Réappliquer les styles après le scale
+            this.ctx.strokeStyle = '#667eea';
+            this.ctx.lineWidth = 4;
+            this.ctx.lineCap = 'round';
+            this.ctx.lineJoin = 'round';
+        };
+        
+        // Initialiser immédiatement ou après un court délai
+        if (document.readyState === 'complete') {
+            initCanvasSize();
+        } else {
+            setTimeout(initCanvasSize, 100);
         }
-        
-        console.log(`Grid created with ${this.points.length} points`);
-        
-        // Réattacher les événements après création de la grille
-        // (sera fait dans setupEventListeners après createGrid)
     }
     
     setupEventListeners() {
-        // Événements sur le canvas
-        this.canvas.addEventListener('mousedown', (e) => {
-            e.preventDefault();
-            this.startDrawing(e);
-        });
-        this.canvas.addEventListener('mousemove', (e) => {
-            e.preventDefault();
-            this.draw(e);
-        });
-        this.canvas.addEventListener('mouseup', (e) => {
-            e.preventDefault();
-            this.stopDrawing();
-        });
-        this.canvas.addEventListener('mouseleave', (e) => {
-            // Ne pas arrêter le dessin quand on sort du canvas
-            // Permettre de continuer à dessiner même hors du canvas
-            // Le dessin s'arrêtera seulement au mouseup
-        });
-        
-            // Événements sur les points directement
-        this.points.forEach(point => {
-            point.element.addEventListener('mousedown', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const rect = this.canvas.getBoundingClientRect();
-                const fakeEvent = {
-                    clientX: rect.left + point.x,
-                    clientY: rect.top + point.y
-                };
-                this.startDrawing(fakeEvent);
-            });
-            
-            // Détecter quand on passe sur un point pendant le dessin
-            point.element.addEventListener('mouseenter', (e) => {
-                if (this.isDrawing) {
-                    const rect = this.canvas.getBoundingClientRect();
-                    const fakeEvent = {
-                        clientX: rect.left + point.x,
-                        clientY: rect.top + point.y
-                    };
-                    this.draw(fakeEvent);
-                }
-            });
-            
-            // Pour le tactile
-            point.element.addEventListener('touchstart', (e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const touch = e.touches[0];
-                const rect = this.canvas.getBoundingClientRect();
-                const fakeEvent = {
-                    clientX: rect.left + point.x,
-                    clientY: rect.top + point.y,
-                    touches: [{ clientX: touch.clientX, clientY: touch.clientY }]
-                };
-                this.startDrawing(fakeEvent);
-            });
-        });
-        
-        // Événements sur le container pour capturer les mouvements même hors canvas
-        this.container.addEventListener('mousemove', (e) => {
-            if (this.isDrawing) {
-                e.preventDefault();
-                this.draw(e);
-            }
-        });
-        
-        this.container.addEventListener('mouseup', (e) => {
-            if (this.isDrawing) {
-                e.preventDefault();
-                this.stopDrawing();
-            }
-        });
-        
-        this.container.addEventListener('mouseleave', (e) => {
-            // Ne pas arrêter le dessin quand on sort du container
-            // Permettre de continuer à dessiner
-        });
-        
-        // Tactile sur le container
-        this.container.addEventListener('touchmove', (e) => {
-            if (this.isDrawing) {
-                e.preventDefault();
-                this.draw(e);
-            }
-        });
-        
-        this.container.addEventListener('touchend', (e) => {
-            if (this.isDrawing) {
-                e.preventDefault();
-                this.stopDrawing();
-            }
-        });
+        // Souris
+        this.canvas.addEventListener('mousedown', (e) => this.startDrawing(e));
+        this.canvas.addEventListener('mousemove', (e) => this.draw(e));
+        this.canvas.addEventListener('mouseup', () => this.stopDrawing());
+        this.canvas.addEventListener('mouseleave', () => this.stopDrawing());
         
         // Tactile
         this.canvas.addEventListener('touchstart', (e) => {
             e.preventDefault();
-            const touch = e.touches[0];
-            const rect = this.canvas.getBoundingClientRect();
-            const fakeEvent = {
-                clientX: touch.clientX,
-                clientY: touch.clientY
-            };
-            this.startDrawing(fakeEvent);
+            this.startDrawing(e.touches[0]);
         });
-        
         this.canvas.addEventListener('touchmove', (e) => {
             e.preventDefault();
-            const touch = e.touches[0];
-            const fakeEvent = {
-                clientX: touch.clientX,
-                clientY: touch.clientY
-            };
-            this.draw(fakeEvent);
+            this.draw(e.touches[0]);
         });
-        
         this.canvas.addEventListener('touchend', (e) => {
             e.preventDefault();
             this.stopDrawing();
         });
-        
     }
     
     getCanvasCoordinates(e) {
         const rect = this.canvas.getBoundingClientRect();
-        // Gérer les événements de souris et de touch
-        const clientX = e.clientX || (e.touches && e.touches[0] ? e.touches[0].clientX : 0);
-        const clientY = e.clientY || (e.touches && e.touches[0] ? e.touches[0].clientY : 0);
-        
-        return {
-            x: clientX - rect.left,
-            y: clientY - rect.top
-        };
-    }
-    
-    getPointAt(x, y) {
-        // Augmenter le rayon de détection pour faciliter la sélection
-        let closestPoint = null;
-        let minDistance = Infinity;
-        
-        for (const point of this.points) {
-            const distance = Math.sqrt(
-                Math.pow(x - point.x, 2) + Math.pow(y - point.y, 2)
-            );
-            // Accepter les points dans un rayon plus large
-            if (distance <= this.radius) {
-                if (distance < minDistance) {
-                    minDistance = distance;
-                    closestPoint = point;
-                }
-            }
-        }
-        
-        return closestPoint;
+        const dpr = window.devicePixelRatio || 1;
+        // Le contexte est mis à l'échelle par dpr, donc on utilise directement les coordonnées relatives
+        // Mais on doit tenir compte du fait que le canvas interne est plus grand
+        const x = (e.clientX - rect.left);
+        const y = (e.clientY - rect.top);
+        return { x, y };
     }
     
     startDrawing(e) {
+        this.isDrawing = true;
         const coords = this.getCanvasCoordinates(e);
-        const point = this.getPointAt(coords.x, coords.y);
+        this.points = [coords];
+        this.path = [coords];
+        this.ctx.beginPath();
+        this.ctx.moveTo(coords.x, coords.y);
         
-        if (point) {
-            console.log('Starting to draw from point', point.index, 'at', coords.x, coords.y);
-            this.isDrawing = true;
-            this.selectedPoints = [point];
-            this.currentPoint = point;
-            this.currentCoords = coords;
-            point.element.classList.add('active');
-            this.updateButtonState();
-            this.render();
-        } else {
-            console.log('No point found at', coords.x, coords.y, 'Available points:', this.points.length);
-            // Essayer de trouver le point le plus proche
-            let closestPoint = null;
-            let minDistance = Infinity;
-            for (const p of this.points) {
-                const dist = Math.sqrt(Math.pow(coords.x - p.x, 2) + Math.pow(coords.y - p.y, 2));
-                if (dist < minDistance && dist < 50) {
-                    minDistance = dist;
-                    closestPoint = p;
-                }
-            }
-            if (closestPoint) {
-                console.log('Using closest point', closestPoint.index);
-                this.isDrawing = true;
-                this.selectedPoints = [closestPoint];
-                this.currentPoint = closestPoint;
-                this.currentCoords = { x: closestPoint.x, y: closestPoint.y };
-                closestPoint.element.classList.add('active');
-                this.updateButtonState();
-                this.render();
-            }
-        }
+        // Masquer l'overlay
+        this.canvas.parentElement.classList.add('has-drawing');
     }
     
     draw(e) {
         if (!this.isDrawing) return;
         
-        if (e) {
-            const coords = this.getCanvasCoordinates(e);
-            this.currentCoords = coords;
-            
-            const point = this.getPointAt(coords.x, coords.y);
-            if (point) {
-                // Si c'est un nouveau point (différent du dernier point sélectionné)
-                if (point !== this.currentPoint) {
-                    // Si le point n'est pas déjà dans la sélection, l'ajouter
-                    if (!this.selectedPoints.includes(point)) {
-                        console.log('Adding point', point.index, 'from', this.currentPoint ? this.currentPoint.index : 'start', 'Total points:', this.selectedPoints.length + 1);
-                        // Ajouter les points intermédiaires seulement si nécessaire (ligne droite, colonne, diagonale)
-                        // Mais permettre de sauter des points pour créer n'importe quel motif
-                        this.addIntermediatePoints(this.currentPoint, point);
-                        this.selectedPoints.push(point);
-                        point.element.classList.add('active');
-                        this.currentPoint = point;
-                        this.updateButtonState();
-                        
-                        // Afficher le nombre de points dans la console
-                        if (this.selectedPoints.length >= 2) {
-                            console.log(`✅ Motif avec ${this.selectedPoints.length} points créé !`);
-                        }
-                    } else {
-                        // Si le point est déjà sélectionné, on peut quand même continuer
-                        // mais on ne l'ajoute pas à nouveau (évite les doublons)
-                        console.log('Point', point.index, 'already selected, continuing to draw...');
-                        this.currentPoint = point; // Mettre à jour le point actuel pour continuer
-                    }
-                }
-            }
-            
-            // Toujours rendre pour montrer la ligne de suivi
-            this.render();
-        } else {
-            // Même sans événement, rendre si on dessine
-            this.render();
-        }
-    }
-    
-    addIntermediatePoints(from, to) {
-        // Ajouter automatiquement les points intermédiaires seulement si on passe directement dessus
-        // Permet de sauter des points pour créer n'importe quel motif
+        const coords = this.getCanvasCoordinates(e);
+        this.points.push(coords);
+        this.path.push(coords);
         
-        // Si les points sont sur la même ligne, ajouter les points intermédiaires
-        if (from.row === to.row) {
-            const startCol = Math.min(from.col, to.col);
-            const endCol = Math.max(from.col, to.col);
-            for (let col = startCol + 1; col < endCol; col++) {
-                const intermediatePoint = this.points[from.row * this.gridSize + col];
-                if (!this.selectedPoints.includes(intermediatePoint)) {
-                    // Insérer avant le dernier point (to)
-                    const lastIndex = this.selectedPoints.length - 1;
-                    this.selectedPoints.splice(lastIndex, 0, intermediatePoint);
-                    intermediatePoint.element.classList.add('active');
-                }
-            }
-        } 
-        // Si les points sont sur la même colonne, ajouter les points intermédiaires
-        else if (from.col === to.col) {
-            const startRow = Math.min(from.row, to.row);
-            const endRow = Math.max(from.row, to.row);
-            for (let row = startRow + 1; row < endRow; row++) {
-                const intermediatePoint = this.points[row * this.gridSize + from.col];
-                if (!this.selectedPoints.includes(intermediatePoint)) {
-                    // Insérer avant le dernier point (to)
-                    const lastIndex = this.selectedPoints.length - 1;
-                    this.selectedPoints.splice(lastIndex, 0, intermediatePoint);
-                    intermediatePoint.element.classList.add('active');
-                }
-            }
-        } 
-        // Si les points sont en diagonale parfaite, ajouter les points intermédiaires
-        else if (Math.abs(from.row - to.row) === Math.abs(from.col - to.col)) {
-            const rowStep = from.row < to.row ? 1 : -1;
-            const colStep = from.col < to.col ? 1 : -1;
-            let row = from.row + rowStep;
-            let col = from.col + colStep;
-            while (row !== to.row && col !== to.col) {
-                const intermediatePoint = this.points[row * this.gridSize + col];
-                if (!this.selectedPoints.includes(intermediatePoint)) {
-                    // Insérer avant le dernier point (to)
-                    const lastIndex = this.selectedPoints.length - 1;
-                    this.selectedPoints.splice(lastIndex, 0, intermediatePoint);
-                    intermediatePoint.element.classList.add('active');
-                }
-                row += rowStep;
-                col += colStep;
-            }
-        }
-        // Sinon, on permet de sauter directement (pas de points intermédiaires)
-        // Cela permet de créer n'importe quel motif libre
-    }
-    
-    render() {
-        this.ctx.clearRect(0, 0, this.canvasSize, this.canvasSize);
-        
-        if (this.selectedPoints.length === 0) return;
-        
-        // Dessiner les lignes entre les points avec des couleurs vives
-        const colors = ['#667eea', '#f093fb', '#4facfe', '#43e97b', '#fa709a', '#fee140'];
-        const colorIndex = Math.floor(Math.random() * colors.length);
-        const lineColor = colors[colorIndex % colors.length];
-        
-        this.ctx.strokeStyle = lineColor;
-        this.ctx.lineWidth = 6;
-        this.ctx.lineCap = 'round';
-        this.ctx.lineJoin = 'round';
-        this.ctx.shadowBlur = 10;
-        this.ctx.shadowColor = lineColor;
-        
-        for (let i = 0; i < this.selectedPoints.length - 1; i++) {
-            const p1 = this.selectedPoints[i];
-            const p2 = this.selectedPoints[i + 1];
-            
-            // Ligne principale
-            this.ctx.beginPath();
-            this.ctx.moveTo(p1.x, p1.y);
-            this.ctx.lineTo(p2.x, p2.y);
-            this.ctx.stroke();
-            
-            // Dessiner une flèche au milieu de la ligne
-            this.drawArrow(p1, p2, lineColor);
-        }
-        
-        // Dessiner la ligne vers la position actuelle de la souris
-        if (this.isDrawing && this.currentCoords && this.selectedPoints.length > 0) {
-            const lastPoint = this.selectedPoints[this.selectedPoints.length - 1];
-            this.ctx.strokeStyle = lineColor;
-            this.ctx.globalAlpha = 0.5;
-            this.ctx.beginPath();
-            this.ctx.moveTo(lastPoint.x, lastPoint.y);
-            this.ctx.lineTo(this.currentCoords.x, this.currentCoords.y);
-            this.ctx.stroke();
-            this.ctx.globalAlpha = 1.0;
-        }
-        
-        this.ctx.shadowBlur = 0;
-    }
-    
-    drawArrow(from, to, color) {
-        const dx = to.x - from.x;
-        const dy = to.y - from.y;
-        const angle = Math.atan2(dy, dx);
-        const arrowLength = 15;
-        const arrowAngle = Math.PI / 6;
-        
-        const midX = (from.x + to.x) / 2;
-        const midY = (from.y + to.y) / 2;
-        
-        this.ctx.fillStyle = color;
-        this.ctx.beginPath();
-        this.ctx.moveTo(midX, midY);
-        this.ctx.lineTo(
-            midX - arrowLength * Math.cos(angle - arrowAngle),
-            midY - arrowLength * Math.sin(angle - arrowAngle)
-        );
-        this.ctx.lineTo(
-            midX - arrowLength * Math.cos(angle + arrowAngle),
-            midY - arrowLength * Math.sin(angle + arrowAngle)
-        );
-        this.ctx.closePath();
-        this.ctx.fill();
+        this.ctx.lineTo(coords.x, coords.y);
+        this.ctx.stroke();
     }
     
     stopDrawing() {
         if (this.isDrawing) {
-            const totalPoints = this.selectedPoints.length;
-            console.log('✅ Dessin terminé. Total points connectés:', totalPoints);
-            if (totalPoints >= 2) {
-                console.log('🎉 Motif valide avec', totalPoints, 'points !');
-            } else {
-                console.log('⚠️ Motif trop court. Minimum 2 points requis.');
-            }
             this.isDrawing = false;
-            this.currentCoords = null;
             this.updateButtonState();
-            // Garder le dernier render pour voir le motif final
-            this.render();
+            // Mettre à jour aussi le bouton d'inscription si nécessaire
+            if (this.canvas.id === 'signup-canvas') {
+                updateRegisterButton();
+            }
         }
     }
     
     clear() {
-        this.selectedPoints.forEach(point => {
-            point.element.classList.remove('active');
-        });
-        this.selectedPoints = [];
-        this.isDrawing = false;
-        this.currentCoords = null;
-        this.ctx.clearRect(0, 0, this.canvasSize, this.canvasSize);
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        this.points = [];
+        this.path = [];
+        this.canvas.parentElement.classList.remove('has-drawing');
         this.updateButtonState();
+        // Mettre à jour aussi le bouton d'inscription si nécessaire
+        if (this.canvas.id === 'signup-canvas') {
+            updateRegisterButton();
+        }
     }
     
     getPattern() {
-        if (this.selectedPoints.length < 2) {
-            return null; // Au moins 2 points requis
-        }
-        // Retourner la séquence d'indices des points (peut être de 2 à 9 points)
-        const pattern = this.selectedPoints.map(p => p.index);
-        console.log('📝 Pattern généré:', pattern, `(${pattern.length} points)`);
-        return pattern;
+        if (this.points.length === 0) return null;
+        
+        // Normaliser les points pour la comparaison
+        return this.normalizePattern(this.points);
+    }
+    
+    normalizePattern(points) {
+        if (points.length === 0) return [];
+        
+        // Trouver les limites
+        let minX = Math.min(...points.map(p => p.x));
+        let maxX = Math.max(...points.map(p => p.x));
+        let minY = Math.min(...points.map(p => p.y));
+        let maxY = Math.max(...points.map(p => p.y));
+        
+        const width = maxX - minX || 1;
+        const height = maxY - minY || 1;
+        const size = Math.max(width, height, 1); // Au moins 1 pour éviter division par 0
+        
+        // Calculer le centre
+        const centerX = minX + width / 2;
+        const centerY = minY + height / 2;
+        
+        // Normaliser et centrer
+        return points.map(p => ({
+            x: (p.x - centerX) / size,
+            y: (p.y - centerY) / size
+        }));
     }
     
     updateButtonState() {
-        const hasPattern = this.selectedPoints.length >= 2; // Au moins 2 points
-        const buttonId = this.container.id === 'signup-pattern' ? 'register-btn' : 'login-btn';
+        const hasDrawing = this.points.length > 0;
+        const buttonId = this.canvas.id === 'signup-canvas' ? 'register-btn' : 'login-btn';
         const button = document.getElementById(buttonId);
         if (button) {
-            button.disabled = !hasPattern;
+            button.disabled = !hasDrawing;
         }
     }
 }
 
 // Fonction de comparaison de motifs
-function comparePatterns(pattern1, pattern2) {
-    if (!pattern1 || !pattern2) {
+function comparePatterns(pattern1, pattern2, tolerance = 0.25) {
+    if (!pattern1 || !pattern2 || pattern1.length === 0 || pattern2.length === 0) {
+        console.log('Patterns vides ou null');
         return false;
     }
     
-    if (pattern1.length !== pattern2.length) {
+    // Si les longueurs sont très différentes, ce n'est probablement pas le même motif
+    const lengthDiff = Math.abs(pattern1.length - pattern2.length) / Math.max(pattern1.length, pattern2.length);
+    if (lengthDiff > 0.6) {
+        console.log('Longueurs trop différentes:', pattern1.length, pattern2.length);
         return false;
     }
     
-    // Comparer séquence par séquence
-    for (let i = 0; i < pattern1.length; i++) {
-        if (pattern1[i] !== pattern2[i]) {
-            return false;
-        }
+    // Comparer point par point avec interpolation
+    const maxLength = Math.max(pattern1.length, pattern2.length);
+    let totalDistance = 0;
+    let validPoints = 0;
+    
+    for (let i = 0; i < maxLength; i++) {
+        const idx1 = Math.floor((i / maxLength) * pattern1.length);
+        const idx2 = Math.floor((i / maxLength) * pattern2.length);
+        
+        const p1 = pattern1[idx1];
+        const p2 = pattern2[idx2];
+        
+        const distance = Math.sqrt(
+            Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2)
+        );
+        
+        totalDistance += distance;
+        validPoints++;
     }
     
-    return true;
+    const averageDistance = totalDistance / validPoints;
+    console.log('Distance moyenne:', averageDistance, 'Tolérance:', tolerance);
+    return averageDistance <= tolerance;
 }
 
 // Initialisation
-let signupPattern, loginPattern;
+let signupDrawer, loginDrawer;
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Attendre que les éléments soient rendus
-    const initPatterns = () => {
-        const signupContainer = document.getElementById('signup-pattern');
-        const loginContainer = document.getElementById('login-pattern');
-        const signupCanvas = document.getElementById('signup-canvas');
-        const loginCanvas = document.getElementById('login-canvas');
-        
-        console.log('Checking containers:', {
-            signupContainer: !!signupContainer,
-            loginContainer: !!loginContainer,
-            signupCanvas: !!signupCanvas,
-            loginCanvas: !!loginCanvas
-        });
-        
-        if (signupContainer && loginContainer && signupCanvas && loginCanvas) {
-            // Attendre un peu pour que le CSS soit appliqué
-            setTimeout(() => {
-                try {
-                    signupPattern = new PatternLock('signup-pattern', 'signup-canvas');
-                    loginPattern = new PatternLock('login-pattern', 'login-canvas');
-                    
-                    console.log('Pattern locks initialized successfully');
-                    
-                    // Réinitialiser la taille du canvas au redimensionnement
-                    window.addEventListener('resize', () => {
-                        if (signupPattern) {
-                            signupPattern.setupCanvas();
-                            signupPattern.createGrid();
-                        }
-                        if (loginPattern) {
-                            loginPattern.setupCanvas();
-                            loginPattern.createGrid();
-                        }
-                    });
-                } catch (error) {
-                    console.error('Error initializing pattern locks:', error);
-                }
-            }, 200);
-        } else {
-            console.log('Containers not ready, retrying...');
-            setTimeout(initPatterns, 100);
-        }
-    };
-    
-    initPatterns();
+    // Initialiser les dessinateurs
+    signupDrawer = new PatternDrawer('signup-canvas');
+    loginDrawer = new PatternDrawer('login-canvas');
     
     // Gestionnaires d'événements pour l'inscription
     document.getElementById('clear-signup').addEventListener('click', () => {
-        signupPattern.clear();
+        signupDrawer.clear();
     });
     
     document.getElementById('register-btn').addEventListener('click', () => {
         const username = document.getElementById('username').value.trim();
-        const pattern = signupPattern.getPattern();
+        const pattern = signupDrawer.getPattern();
         
         if (!username) {
             alert('Veuillez entrer un nom d\'utilisateur');
             return;
         }
         
-        if (!pattern || pattern.length < 2) {
-            alert('Veuillez dessiner un motif avec au moins 2 points');
+        if (!pattern || pattern.length < 10) {
+            alert('Veuillez dessiner un motif plus long');
             return;
         }
         
@@ -620,7 +266,7 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // Réinitialiser
         document.getElementById('username').value = '';
-        signupPattern.clear();
+        signupDrawer.clear();
         
         // Passer à la page de connexion
         switchPage('login');
@@ -628,21 +274,21 @@ document.addEventListener('DOMContentLoaded', () => {
     
     // Gestionnaires d'événements pour la connexion
     document.getElementById('clear-login').addEventListener('click', () => {
-        loginPattern.clear();
+        loginDrawer.clear();
         hideMessage();
     });
     
     document.getElementById('login-btn').addEventListener('click', () => {
         const username = document.getElementById('login-username').value.trim();
-        const pattern = loginPattern.getPattern();
+        const pattern = loginDrawer.getPattern();
         
         if (!username) {
             showMessage('Veuillez entrer un nom d\'utilisateur', 'error');
             return;
         }
         
-        if (!pattern || pattern.length < 2) {
-            showMessage('Veuillez dessiner un motif avec au moins 2 points', 'error');
+        if (!pattern || pattern.length < 10) {
+            showMessage('Veuillez dessiner un motif', 'error');
             return;
         }
         
@@ -653,7 +299,12 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         
-        if (comparePatterns(savedPattern, pattern)) {
+        console.log('Pattern sauvegardé:', savedPattern.length, 'points');
+        console.log('Pattern actuel:', pattern.length, 'points');
+        
+        const isMatch = comparePatterns(savedPattern, pattern);
+        
+        if (isMatch) {
             // Succès !
             showMessage('🎉 Motif correct ! La porte s\'ouvre...', 'success');
             setTimeout(() => {
@@ -661,11 +312,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 animateDoorOpen();
             }, 1000);
         } else {
-            showMessage('❌ Motif incorrect. Essayez à nouveau.', 'error');
+            showMessage('❌ Motif incorrect. Essayez à nouveau. (Conseil: dessinez le même motif dans le même sens et à la même taille)', 'error');
             setTimeout(() => {
-                loginPattern.clear();
+                loginDrawer.clear();
                 hideMessage();
-            }, 2000);
+            }, 4000);
         }
     });
     
@@ -682,7 +333,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     document.getElementById('logout-btn').addEventListener('click', () => {
         document.getElementById('login-username').value = '';
-        loginPattern.clear();
+        loginDrawer.clear();
         switchPage('login');
     });
     
@@ -700,16 +351,18 @@ function switchPage(page) {
     // Afficher la page demandée
     if (page === 'signup') {
         document.getElementById('signup-page').classList.add('active');
+        // Réinitialiser le canvas d'inscription
         setTimeout(() => {
-            if (signupPattern) {
-                signupPattern.clear();
+            if (signupDrawer) {
+                signupDrawer.clear();
             }
         }, 100);
     } else if (page === 'login') {
         document.getElementById('login-page').classList.add('active');
+        // Réinitialiser le canvas de connexion
         setTimeout(() => {
-            if (loginPattern) {
-                loginPattern.clear();
+            if (loginDrawer) {
+                loginDrawer.clear();
             }
             hideMessage();
         }, 100);
@@ -720,11 +373,11 @@ function switchPage(page) {
 
 function updateRegisterButton() {
     const username = document.getElementById('username').value.trim();
-    const pattern = signupPattern ? signupPattern.getPattern() : null;
+    const pattern = signupDrawer.getPattern();
     const button = document.getElementById('register-btn');
     
     if (button) {
-        button.disabled = !username || !pattern || pattern.length < 2;
+        button.disabled = !username || !pattern || pattern.length < 10;
     }
 }
 
@@ -746,3 +399,4 @@ function animateDoorOpen() {
         door.classList.add('open');
     });
 }
+

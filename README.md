@@ -50,4 +50,3 @@ Au lieu d'utiliser un mot de passe traditionnel, les utilisateurs dessinent un m
 
 **Défi Nuit de l'Info 2024** - Thème : "Sésame ouvre-toi !"
 
-
